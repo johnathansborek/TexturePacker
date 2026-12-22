@@ -1,0 +1,134 @@
+{
+    "Unreal - Opaque": {
+        "inputs": {
+            "BC": {
+                "name": "Base Color",
+                "default": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "NM": {
+                "name": "Normal",
+                "default": [
+                    0.5,
+                    0.5,
+                    1.0,
+                    1.0
+                ]
+            },
+            "ORM": {
+                "name": "ORM",
+                "default": [
+                    1.0,
+                    0.5,
+                    0.0,
+                    1.0
+                ]
+            }
+        },
+        "outputs": [
+            {
+                "name": "Packed_BaseColor",
+                "channels": [
+                    "BC_R",
+                    "BC_G",
+                    "BC_B",
+                    "ORM_R"
+                ]
+            },
+            {
+                "name": "Packed_Normal",
+                "channels": [
+                    "NM_R",
+                    "NM_G",
+                    "ORM_G",
+                    "ORM_B"
+                ]
+            }
+        ],
+        "Unreal - Masked": {
+            "inputs": {
+                "BC": {
+                    "name": "Base Color",
+                    "default": [
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "NM": {
+                    "name": "Normal",
+                    "default": [
+                        0.5,
+                        0.5,
+                        1.0,
+                        1.0
+                    ]
+                },
+                "ORM": {
+                    "name": "ORM",
+                    "default": [
+                        1.0,
+                        0.5,
+                        0.0,
+                        1.0
+                    ]
+                }
+            },
+            "outputs": [
+                {
+                    "name": "Packed_BaseColor",
+                    "channels": [
+                        "BC_R",
+                        "BC_G",
+                        "BC_B",
+                        "BC_A"
+                    ]
+                },
+                {
+                    "name": "Packed_Normal",
+                    "channels": [
+                        "NM_R",
+                        "NM_G",
+                        "ORM_R",
+                        "ORM_B"
+                    ]
+                }
+            ]
+        }
+    },
+    "test": {
+        "inputs": {
+            "yes": {
+                "name": "yes",
+                "default": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            }
+        },
+        "outputs": [
+            {
+                "name": "Output1",
+                "channels": [
+                    "BLACK",
+                    "BLACK",
+                    "BLACK",
+                    "WHITE"
+                ],
+                "roughness": [
+                    false,
+                    false,
+                    false,
+                    false
+                ]
+            }
+        ]
+    }
+}
