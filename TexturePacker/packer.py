@@ -1,16 +1,8 @@
-#note this code has some Ai asisted parts
-
 #Created by Johnthan Borek 
 
 '''
-List of issues:
-    -Defult Presets dont show up dispite existing in the presets files 
-
 List of WIP:
-    -build the funcitality to convert between roughness and specularity
     -build the algerthem for the bulk packing
-    -Need a help screen to explain how to use this in engine
-
 '''
 
 # --- Imports ---
@@ -24,33 +16,51 @@ import numpy as np
 # --- Settings ---
 PRESET_FILE = Path(__file__).with_name("presets.json") 
 CHANNEL_INDEX = {"R": 2, "G": 1, "B": 0, "A": 3}       
-CONSTANTS = {"BLACK": 0.0, "WHITE": 1.0}               
+CONSTANTS = {"Black": 0.0, "White": 1.0}               
 
 # --- Built-in preset ---
 # "default" is the R, G, B, A used if you override a missing texture (0 to 1)
 DEFAULT_PRESETS = {
-    "Unreal - Opaque": {
+    "Unreal - Opaque (2 Textures)": {
         "inputs": {
             "BC":  {"name": "Base Color", "default": [1.0, 1.0, 1.0, 1.0]},
             "NM":  {"name": "Normal",     "default": [0.5, 0.5, 1.0, 1.0]},
             "ORM": {"name": "ORM",        "default": [1.0, 0.5, 0.0, 1.0]},
         },
         "outputs": [
-            {"name": "Packed_BaseColor", "channels": ["BC_R", "BC_G", "BC_B", "ORM_R"]},
-            {"name": "Packed_Normal",    "channels": ["NM_R", "NM_G", "ORM_G", "ORM_B"]},
+            {"name": "Packed_BaseColor", "channels": ["BC_R", "BC_G", "BC_B", "ORM_R"],
+             "roughness": [False, False, False, False]},
+            {"name": "Packed_Normal",    "channels": ["NM_R", "NM_G", "ORM_G", "ORM_B"],
+             "roughness": [False, False, True, False]},
         ],
-    "Unreal - Masked": {
+    },
+    "Unreal - Masked (2 Textures)": {
         "inputs": {
             "BC":  {"name": "Base Color", "default": [1.0, 1.0, 1.0, 1.0]},
             "NM":  {"name": "Normal",     "default": [0.5, 0.5, 1.0, 1.0]},
             "ORM": {"name": "ORM",        "default": [1.0, 0.5, 0.0, 1.0]},
         },
         "outputs": [
-            {"name": "Packed_BaseColor", "channels": ["BC_R", "BC_G", "BC_B", "BC_A"]},
-            {"name": "Packed_Normal",    "channels": ["NM_R", "NM_G", "ORM_R", "ORM_B"]},
+            {"name": "Packed_BaseColor", "channels": ["BC_R", "BC_G", "BC_B", "BC_A"],
+             "roughness": [False, False, False, False]},
+            {"name": "Packed_Normal",    "channels": ["NM_R", "NM_G", "ORM_R", "ORM_G"],
+             "roughness": [False, False, False, True]},
         ],
-    }
-}
+    },
+     "ORM": {
+        "inputs": {
+            "Ambient Occlusion": {
+                "name": "Ambient Occlusion", "default": [0.0, 0.0, 0.0, 1.0]},
+            "Roughness": {
+                "name": "Roughness/Smoothness", "default": [0.0, 0.0, 0.0, 1.0]},
+            "Metallic": {
+                "name": "Metallic","default": [0.0, 0.0, 0.0, 1.0]}
+        },
+        "outputs": [
+            {"name": "ORM", "channels": ["Ambient Occlusion_R", "Roughness_R", "Metallic_R", "Black"],
+             "roughness": [False, True, False, False]}
+        ] 
+     },
 }
 
 
@@ -99,8 +109,13 @@ def load_image(path, size):
     return cv.resize(img, (size, size), interpolation=method)
 
 
+#--- image conversion---
+#--- image conversion---
+def cvt_roughness(img):
+    return 1.0 - img
+
 # --- Packing ---
-def pack(preset, paths, size, sixteen_bit=False, allow_missing=False, smoothness =False):
+def pack(preset, paths, size, sixteen_bit=False, allow_missing=False, smoothness=False):
     inputs, outputs = preset["inputs"], preset["outputs"]
 
     # Find which inputs the outputs actually use
@@ -126,13 +141,20 @@ def pack(preset, paths, size, sixteen_bit=False, allow_missing=False, smoothness
         key, letter = ref.rsplit("_", 1)
         return images[key][:, :, CHANNEL_INDEX[letter]]
 
-    #Convert Roughness into Smoothness
-
-    # Build each output and convert it to the chosen bit depth
+    # Build each output, inverting roughness channels if asked
     dtype = np.uint16 if sixteen_bit else np.uint8
     results = {}
     for out in outputs:
-        r, g, b, a = (channel(ref) for ref in out["channels"])
+        flags = out.get("roughness", [False] * 4)
+        channels = []
+        for ref, is_rough in zip(out["channels"], flags):
+            data = channel(ref)
+            if smoothness and is_rough:
+                data = cvt_roughness(data)
+                
+            channels.append(data)
+
+        r, g, b, a = channels
         merged = cv.merge([b, g, r, a])
         results[out["name"]] = np.rint(merged * np.iinfo(dtype).max).astype(dtype)
     return results

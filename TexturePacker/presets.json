@@ -1,5 +1,5 @@
 {
-    "Unreal - Opaque": {
+    "Unreal - Opaque (2 Textures)": {
         "inputs": {
             "BC": {
                 "name": "Base Color",
@@ -37,6 +37,12 @@
                     "BC_G",
                     "BC_B",
                     "ORM_R"
+                ],
+                "roughness": [
+                    false,
+                    false,
+                    false,
+                    false
                 ]
             },
             {
@@ -46,65 +52,101 @@
                     "NM_G",
                     "ORM_G",
                     "ORM_B"
+                ],
+                "roughness": [
+                    false,
+                    false,
+                    true,
+                    false
                 ]
             }
-        ],
-        "Unreal - Masked": {
-            "inputs": {
-                "BC": {
-                    "name": "Base Color",
-                    "default": [
-                        1.0,
-                        1.0,
-                        1.0,
-                        1.0
-                    ]
-                },
-                "NM": {
-                    "name": "Normal",
-                    "default": [
-                        0.5,
-                        0.5,
-                        1.0,
-                        1.0
-                    ]
-                },
-                "ORM": {
-                    "name": "ORM",
-                    "default": [
-                        1.0,
-                        0.5,
-                        0.0,
-                        1.0
-                    ]
-                }
-            },
-            "outputs": [
-                {
-                    "name": "Packed_BaseColor",
-                    "channels": [
-                        "BC_R",
-                        "BC_G",
-                        "BC_B",
-                        "BC_A"
-                    ]
-                },
-                {
-                    "name": "Packed_Normal",
-                    "channels": [
-                        "NM_R",
-                        "NM_G",
-                        "ORM_R",
-                        "ORM_B"
-                    ]
-                }
-            ]
-        }
+        ]
     },
-    "test": {
+    "Unreal - Masked (2 Textures)": {
         "inputs": {
-            "yes": {
-                "name": "yes",
+            "BC": {
+                "name": "Base Color",
+                "default": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "NM": {
+                "name": "Normal",
+                "default": [
+                    0.5,
+                    0.5,
+                    1.0,
+                    1.0
+                ]
+            },
+            "ORM": {
+                "name": "ORM",
+                "default": [
+                    1.0,
+                    0.5,
+                    0.0,
+                    1.0
+                ]
+            }
+        },
+        "outputs": [
+            {
+                "name": "Packed_BaseColor",
+                "channels": [
+                    "BC_R",
+                    "BC_G",
+                    "BC_B",
+                    "BC_A"
+                ],
+                "roughness": [
+                    false,
+                    false,
+                    false,
+                    false
+                ]
+            },
+            {
+                "name": "Packed_Normal",
+                "channels": [
+                    "NM_R",
+                    "NM_G",
+                    "ORM_R",
+                    "ORM_G"
+                ],
+                "roughness": [
+                    false,
+                    false,
+                    false,
+                    true
+                ]
+            }
+        ]
+    },
+    "ORM": {
+        "inputs": {
+            "Ambient Occlusion": {
+                "name": "Ambient Occlusion",
+                "default": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            },
+            "Roughness": {
+                "name": "Roughness/Smoothness",
+                "default": [
+                    0.0,
+                    0.0,
+                    0.0,
+                    1.0
+                ]
+            },
+            "Metallic": {
+                "name": "Metallic",
                 "default": [
                     0.0,
                     0.0,
@@ -115,16 +157,16 @@
         },
         "outputs": [
             {
-                "name": "Output1",
+                "name": "ORM",
                 "channels": [
-                    "BLACK",
-                    "BLACK",
-                    "BLACK",
-                    "WHITE"
+                    "Ambient Occlusion_R",
+                    "Roughness_R",
+                    "Metallic_R",
+                    "Black"
                 ],
                 "roughness": [
                     false,
-                    false,
+                    true,
                     false,
                     false
                 ]

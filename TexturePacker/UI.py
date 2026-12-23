@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QFrame,
     QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow,
     QMessageBox, QPushButton, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout,
-    QWidget,
+    QWidget,QDialog, 
 )
 
 import packer
@@ -146,7 +146,7 @@ class HelpMode(Mode):
          "Pick a preset, drop your textures into the boxes (or click a box "
          "to browse), set the output size and file name, then press Pack textures."),
         ("In Engine",
-         ""),
+        "Read the 'readme' file for info on the default presets channel layouts as well as a exmpale shader graph in engine"),
         ("Custom mode",
          "Add your inputs, then add outputs and choose where each of the "
          "R, G, B and A channels comes from. Save it as a preset to reuse it in standard mode."),
@@ -173,8 +173,23 @@ class HelpMode(Mode):
             box_layout.addWidget(label)
 
             layout.addWidget(box)
+        
+        # del all presets 
+        self.del_presets= QPushButton("Delete All Presets")
+        self.del_presets.clicked.connect(self.del_all_presets) 
+        layout.addWidget(self.del_presets)
 
         layout.addStretch()  # keeps the sections at the top
+
+        #del functionality
+    def del_all_presets(self, checked=False):
+        answer = QMessageBox.question(self, "Are You Sure?", "This action can not be undone.")
+        if answer == QMessageBox.StandardButton.Yes:
+            packer.PRESET_FILE.unlink(missing_ok=True)
+            return
+
+
+        
 
 
 # --- Custom mode: choose your own channel routing and save it ---
@@ -211,12 +226,6 @@ class CustomMode(Mode):
         layout.addStretch()
 
         #might remove this code as it forces the unreal defult 
-        '''
-        # Start with the three usual inputs and one output
-        for key, info in packer.DEFAULT_PRESETS["Unreal - Opaque"]["inputs"].items():
-            self.add_input(key, info)
-        self.add_output()
-        '''
     def add_button(self, layout, text, action):
         button = QPushButton(text)
         button.clicked.connect(lambda _checked=False: action())
@@ -265,7 +274,7 @@ class CustomMode(Mode):
             combos.append(combo)
 
             #roughness/smoothness check
-            check = QCheckBox("!!WIP!! Is Roughness/Smoothness")
+            check = QCheckBox("Is Roughness/Smoothness")
             check.setToolTip("Optional: marks this channel as a roughness/smoothness map so it can be converted later")
             form.addRow("", check)
             roughness_boxes.append(check)
@@ -377,7 +386,7 @@ class MainWindow(QMainWindow):
         adv_features.addWidget(self.sixteen_bit)
 
         #Use smoothness insted of roughness
-        self.smoothness = QCheckBox("!!WIP!! Invert roughness ↔ smoothness")
+        self.smoothness = QCheckBox("Invert roughness ↔ smoothness")
         self.smoothness.setToolTip("Flips the channel marked as roughness. Use it to turn roughness into smoothness, or smoothness into roughness.")
         adv_features.addWidget(self.smoothness)
         
@@ -389,6 +398,7 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(self.advanced)
 
+        #pack textures
         self.pack_button = QPushButton("Pack textures")
         self.pack_button.clicked.connect(self.run_pack)
         layout.addWidget(self.pack_button)
@@ -410,10 +420,11 @@ class MainWindow(QMainWindow):
             preset = mode.get_preset()
             args = (preset, mode.get_paths(), self.img_size.currentData(),
                     isinstance(mode, StandardMode) and self.sixteen_bit.isChecked())
+            invert = isinstance(mode, StandardMode) and self.smoothness.isChecked()
+            
             try:
-                results = packer.pack(*args)
+                results = packer.pack(*args, smoothness=invert)
             except packer.MissingInputs as error:
-
                 answer = QMessageBox.warning(
                     self, "Missing textures",
                     f"{error}\n\nContinue using default values?",
@@ -421,7 +432,7 @@ class MainWindow(QMainWindow):
                     QMessageBox.StandardButton.No)
                 if answer != QMessageBox.StandardButton.Yes:
                     return
-                results = packer.pack(*args, allow_missing=True)
+                results = packer.pack(*args, allow_missing=True, smoothness=invert)
 
             folder = QFileDialog.getExistingDirectory(self, "Save to folder")
             if not folder:
