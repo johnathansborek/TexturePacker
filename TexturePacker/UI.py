@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QFrame,
     QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow,
     QMessageBox, QPushButton, QScrollArea, QSpinBox, QTabWidget, QVBoxLayout,
-    QWidget,QDialog, 
+    QWidget,QDialog, QGridLayout,
 )
 
 import packer
@@ -28,10 +28,10 @@ class DropSlot(QFrame):
         self.setMinimumSize(160, 190)
 
         layout = QVBoxLayout(self)
-        heading = QLabel(title)
+        self.heading = QLabel(title)
         self.thumb = QLabel("Drop image here\nor click")
         self.caption = QLabel()
-        for label in (heading, self.thumb, self.caption):
+        for label in (self.heading, self.thumb, self.caption):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(label)
 
@@ -67,6 +67,25 @@ class DropSlot(QFrame):
         if path:
             self.set_path(path)
 
+class EditableDropSlot(DropSlot):
+    def __init__(self, title, on_rename, on_delete):
+        super().__init__(title)
+        self.heading.hide()
+
+        self.name_button = QPushButton(title)
+        self.name_button.setFlat(True)
+        self.name_button.setToolTip("Click to rename")
+        self.name_button.clicked.connect(lambda _checked=False: on_rename(self))
+        
+        close = QPushButton("X")
+        close.setFixedSize(24,24)
+        close.setToolTip("Delete this input")
+        close.clicked.connect(lambda _checked=False: on_delete(self))
+
+        header = QHBoxLayout()
+        header.addWidget(self.name_button, 1)
+        header.addWidget(close)
+        self.layout().insertLayout(0, header)
 
 # --- Base class: every mode is one tab ---
 # To add a mode: subclass this, then add it to the list in MainWindow
@@ -94,7 +113,7 @@ class StandardMode(Mode):
         self.slots = {}
         layout = QVBoxLayout(self)
         self.combo = QComboBox()
-        self.slot_row = QHBoxLayout()
+        self.slot_row = QGridLayout()
         layout.addWidget(QLabel("Preset"))
         layout.addWidget(self.combo)
         layout.addLayout(self.slot_row)
@@ -122,19 +141,18 @@ class StandardMode(Mode):
             slot.deleteLater()
         self.slots = {}
         preset = self.get_preset()
-        for key, info in (preset["inputs"] if preset else {}).items():
+        inputs = preset["inputs"] if preset else {}
+        for index, (key, info) in enumerate(inputs.items()):
             slot = DropSlot(info["name"])
             if old_paths.get(key):
                 slot.set_path(old_paths[key])
             self.slots[key] = slot
-            self.slot_row.addWidget(slot)
+            row, column = divmod(index, 4)  # 4 boxes per row
+            self.slot_row.addWidget(slot, row, column)
 
     def get_preset(self):
         return self.presets.get(self.combo.currentText())
 
-
-
-# --- help page contains info about the program and settings ---
 # --- Help page: text sections only ---
 class HelpMode(Mode):
     title = "Help"
@@ -144,20 +162,18 @@ class HelpMode(Mode):
     SECTIONS = [
         ("Getting started",
          "Pick a preset, drop your textures into the boxes (or click a box "
-         "to browse), set the output size and file name, then press Pack textures."),
-        ("In Engine",
-        "Read the 'readme' file for info on the default presets channel layouts as well as a exmpale shader graph in engine"),
+         "to browse), set the output size and file name, then press Pack textures. "
+         "For more info please read README.txt"),
         ("Custom mode",
          "Add your inputs, then add outputs and choose where each of the "
          "R, G, B and A channels comes from. Save it as a preset to reuse it in standard mode."),
         ("Advanced Settings",
          "Save 16-bit PNG: saves the exported textures as 16-bit.\n"
-         "Convert Roughness/Smoothness: converts roughness into smoothness or smoothness into roughness by inverting it. \n"
-         "Use Separate Grayscales: allows the use of individual ambient occlusion, roughness, and metallic maps instead of an ORM map"),
-        ("WIP Notice",
-         "Options marked WIP are not finished yet."),
+         "Invert roughness ↔ smoothness: converts one into the other."),
+        ("Check for Updates",
+         "<a href='https://github.com/johnathansborek/TexturePacker/releases'>Get the latest version</a>"),
         ("",
-         "Created by Johnathan Borek."),
+         "Copyright (c) 2026 Johnathan Borek."),
     ]
 
     def __init__(self):
@@ -169,7 +185,8 @@ class HelpMode(Mode):
             box_layout = QVBoxLayout(box)
 
             label = QLabel(text)
-            label.setWordWrap(True)  # wrap long lines to fit the window
+            label.setWordWrap(True) 
+            label.setOpenExternalLinks(True)
             box_layout.addWidget(label)
 
             layout.addWidget(box)
@@ -179,7 +196,7 @@ class HelpMode(Mode):
         self.del_presets.clicked.connect(self.del_all_presets) 
         layout.addWidget(self.del_presets)
 
-        layout.addStretch()  # keeps the sections at the top
+        layout.addStretch() 
 
         #del functionality
     def del_all_presets(self, checked=False):
@@ -189,26 +206,15 @@ class HelpMode(Mode):
             return
 
 
-        
-
-
 # --- Custom mode: choose your own channel routing and save it ---
-'''
-Custom mode issues 
--need to update the buttons to have more control
-    add a rename if you click the title
-    add where it shows the file path under it 
--it would be nice to have the ablity to edit presets plus i need to 
-
-'''
 class CustomMode(Mode):
     title = "Custom"
 
     def __init__(self):
         super().__init__()
-        self.inputs = {}    # key -> preset info
-        self.slots = {}     # key -> DropSlot
-        self.outputs = []   # (group box, name field, four dropdowns)
+        self.inputs = {}    
+        self.slots = {}    
+        self.outputs = []  
 
         layout = QVBoxLayout(self)
         self.slot_row = QHBoxLayout()
@@ -217,7 +223,7 @@ class CustomMode(Mode):
 
         input_buttons = QHBoxLayout()
         self.add_button(input_buttons, "Add input", self.ask_input)
-        self.add_button(input_buttons, "Remove last input", self.remove_input)
+        #self.add_button(input_buttons, "Remove last input", self.remove_input)
         layout.addLayout(input_buttons)
         layout.addLayout(self.output_column)
 
@@ -225,7 +231,6 @@ class CustomMode(Mode):
         self.add_button(layout, "Save as preset", self.save)
         layout.addStretch()
 
-        #might remove this code as it forces the unreal defult 
     def add_button(self, layout, text, action):
         button = QPushButton(text)
         button.clicked.connect(lambda _checked=False: action())
@@ -234,9 +239,37 @@ class CustomMode(Mode):
     # --- Inputs ---
     def add_input(self, key, info):
         self.inputs[key] = info
-        self.slots[key] = DropSlot(info["name"])
+        self.slots[key] = EditableDropSlot(info["name"], self.rename_input, self.remove_input)
         self.slot_row.addWidget(self.slots[key])
         self.update_choices()
+
+    def key_of(self,slot):
+        return next(key for key, s in self.slots.items() if s is slot)
+
+    def rename_input(self, slot):
+        old = self.key_of(slot)
+        new, ok = QInputDialog.getText(self, "Rename input", "Input Name", text=old)
+        new = new.strip()
+        if not ok or not new or new == old:
+            return
+        if new in self.inputs:
+            QMessageBox.warning(self, "Name in use", f"'{new}' already exists")
+            return
+        
+        self.inputs = {new if k == old else k: v for k, v in self.inputs.items()}
+        self.slots = {new if k == old else k: v for k, v in self.slots.items()}
+        self.inputs[new]["name"] = new
+        slot.name_button.setText(new)
+        self.update_choices((old, new))
+
+    def remove_input(self, slot):
+        key = self.key_of(slot)
+        del self.inputs[key]
+        del self.slots[key]
+        self.slot_row.removeWidget(slot)
+        slot.deleteLater()
+        self.update_choices()
+
 
     def ask_input(self):
         name, ok = QInputDialog.getText(self, "Add input", "Input name:")
@@ -244,15 +277,6 @@ class CustomMode(Mode):
         if ok and name and name not in self.inputs:
             self.add_input(name, {"name": name, "default": [0.0, 0.0, 0.0, 1.0]})
 
-    def remove_input(self):
-        if not self.inputs:
-            return
-        key = list(self.inputs)[-1]
-        del self.inputs[key]
-        slot = self.slots.pop(key)
-        self.slot_row.removeWidget(slot)
-        slot.deleteLater()
-        self.update_choices()
 
     # --- Outputs ---
     def choices(self):
@@ -269,7 +293,7 @@ class CustomMode(Mode):
         for letter in "RGBA":
             combo = QComboBox()
             combo.addItems(self.choices())
-            combo.setCurrentText("WHITE" if letter == "A" else "BLACK")
+            combo.setCurrentText("White" if letter == "A" else "Black")
             form.addRow(f"{letter} comes from", combo)
             combos.append(combo)
 
@@ -292,13 +316,16 @@ class CustomMode(Mode):
         entry[0].deleteLater()
 
     # Keep dropdowns in step with the inputs
-    def update_choices(self):
+    def update_choices(self, renamed=None):
         for _, _, combos, _ in self.outputs:
             for combo in combos:
                 current = combo.currentText()
+                if renamed and current[: -2] == renamed[0]:
+                    current = renamed[1] + current[-2:]                            
                 combo.clear()
                 combo.addItems(self.choices())
-                combo.setCurrentText(current if current in self.choices() else "BLACK")
+                fallback = list(packer.CONSTANTS)[0] #this is black
+                combo.setCurrentText(current if current in self.choices() else fallback)
 
     # --- Preset ---
     def get_preset(self):
@@ -353,7 +380,7 @@ class MainWindow(QMainWindow):
 
         # Mode tabs (scrollable)
         self.tabs = QTabWidget()
-        self.modes = [StandardMode(), CustomMode(), BulkMode(), HelpMode()]
+        self.modes = [StandardMode(), CustomMode(), HelpMode()]
         for mode in self.modes:
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -390,11 +417,6 @@ class MainWindow(QMainWindow):
         self.smoothness.setToolTip("Flips the channel marked as roughness. Use it to turn roughness into smoothness, or smoothness into roughness.")
         adv_features.addWidget(self.smoothness)
         
-
-        #Split ORM map
-        self.splitORM = QCheckBox("!!WIP!! Use Sepreate Grayscales")
-        self.splitORM.setToolTip("Separates the ORM input into the individual Grayscale maps")
-        adv_features.addWidget(self.splitORM)
 
         layout.addWidget(self.advanced)
 

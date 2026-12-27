@@ -9,19 +9,22 @@ List of WIP:
 import json
 import re
 from pathlib import Path
+import os
 
 import cv2 as cv
 import numpy as np
 
 # --- Settings ---
-PRESET_FILE = Path(__file__).with_name("presets.json") 
+APP_DIR = Path(os.getenv("APPDATA", Path.home())) / "TexturePacker"
+APP_DIR.mkdir(parents=True, exist_ok=True)
+PRESET_FILE = APP_DIR / "presets.json"
 CHANNEL_INDEX = {"R": 2, "G": 1, "B": 0, "A": 3}       
 CONSTANTS = {"Black": 0.0, "White": 1.0}               
 
 # --- Built-in preset ---
 # "default" is the R, G, B, A used if you override a missing texture (0 to 1)
 DEFAULT_PRESETS = {
-    "Unreal - Opaque (2 Textures)": {
+    "Opaque (2 Textures)": {
         "inputs": {
             "BC":  {"name": "Base Color", "default": [1.0, 1.0, 1.0, 1.0]},
             "NM":  {"name": "Normal",     "default": [0.5, 0.5, 1.0, 1.0]},
@@ -34,7 +37,7 @@ DEFAULT_PRESETS = {
              "roughness": [False, False, True, False]},
         ],
     },
-    "Unreal - Masked (2 Textures)": {
+    "Masked (2 Textures)": {
         "inputs": {
             "BC":  {"name": "Base Color", "default": [1.0, 1.0, 1.0, 1.0]},
             "NM":  {"name": "Normal",     "default": [0.5, 0.5, 1.0, 1.0]},
@@ -50,14 +53,14 @@ DEFAULT_PRESETS = {
      "ORM": {
         "inputs": {
             "Ambient Occlusion": {
-                "name": "Ambient Occlusion", "default": [0.0, 0.0, 0.0, 1.0]},
+                "name": "Ambient Occlusion", "default": [1.0, 1.0, 1.0, 1.0]},
             "Roughness": {
-                "name": "Roughness/Smoothness", "default": [0.0, 0.0, 0.0, 1.0]},
+                "name": "Roughness/Smoothness", "default": [0.5, 0.5, 0.5, 1.0]},
             "Metallic": {
                 "name": "Metallic","default": [0.0, 0.0, 0.0, 1.0]}
         },
         "outputs": [
-            {"name": "ORM", "channels": ["Ambient Occlusion_R", "Roughness_R", "Metallic_R", "Black"],
+            {"name": "ORM", "channels": ["Ambient Occlusion_R", "Roughness_R", "Metallic_R", "White"],
              "roughness": [False, True, False, False]}
         ] 
      },
@@ -74,7 +77,13 @@ class MissingInputs(Exception):
 def load_presets():
     if not PRESET_FILE.exists(): 
         write_presets(DEFAULT_PRESETS)
-    return json.loads(PRESET_FILE.read_text(encoding="utf-8"))
+
+    try:
+        return json.loads(PRESET_FILE.read_text(encoding="utf-8"))
+    except ValueError:
+        PRESET_FILE.replace(PRESET_FILE.read_text(encoding="utf-8"))
+        write_presets(DEFAULT_PRESETS)
+        return load_presets()
 
 
 def write_presets(presets):

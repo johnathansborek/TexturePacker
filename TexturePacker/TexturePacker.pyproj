@@ -21,7 +21,6 @@
     <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="bulk.py" />
     <Compile Include="packer.py" />
     <Compile Include="UI.py" />
   </ItemGroup>
