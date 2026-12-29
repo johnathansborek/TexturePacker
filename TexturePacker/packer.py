@@ -1,8 +1,17 @@
 #Created by Johnthan Borek 
 
 '''
-List of WIP:
-    -build the algerthem for the bulk packing
+Goals for 1.1.0
+    -Build the Bulk Mode system 
+        -Build the libary for the defult packing names 
+        
+    -Build the converter for converting a normal from DX to OpenGL
+        -this will need to change the custom mode to know what is the normal map
+
+    -Update the custom mode to have dropdowns for tags on channels 
+        -Base Color, Normal RGB, ORM, AO, Roughness/Smoothness, Metalic  
+        -need to update the save presets layout
+
 '''
 
 # --- Imports ---
@@ -119,8 +128,9 @@ def load_image(path, size):
 
 
 #--- image conversion---
-#--- image conversion---
 def cvt_roughness(img):
+    return 1.0 - img
+def cvt_normal(img):
     return 1.0 - img
 
 # --- Packing ---

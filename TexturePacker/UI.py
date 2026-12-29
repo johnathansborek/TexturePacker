@@ -1,4 +1,4 @@
-﻿#note this code has some Ai asisted parts
+﻿#note this code has some Ai asisted parts to assit with the UI layout
 
 # --- Imports ---
 import sys
@@ -192,7 +192,7 @@ class HelpMode(Mode):
             layout.addWidget(box)
         
         # del all presets 
-        self.del_presets= QPushButton("Delete All Presets")
+        self.del_presets= QPushButton("Restore to Defult Presets")
         self.del_presets.clicked.connect(self.del_all_presets) 
         layout.addWidget(self.del_presets)
 
@@ -289,7 +289,14 @@ class CustomMode(Mode):
         name = QLineEdit(f"Output{len(self.outputs) + 1}")
         form.addRow("File suffix", name)
         combos = []
-        roughness_boxes  =[]
+        tag_combo= []
+        tags = ["None", "Base Color", "Normal Map", "ORM", "Ambient Occlusion", "Roughness/Smoothness", "Metallic"]
+        #Button to enable the use of tags
+        use_tags = QCheckBox("Use tags")
+        form.addRow(use_tags)
+        use_tags.setToolTip("Use tags for conversions and use in bulk mode")
+
+
         for letter in "RGBA":
             combo = QComboBox()
             combo.addItems(self.choices())
@@ -297,13 +304,21 @@ class CustomMode(Mode):
             form.addRow(f"{letter} comes from", combo)
             combos.append(combo)
 
-            #roughness/smoothness check
-            check = QCheckBox("Is Roughness/Smoothness")
-            check.setToolTip("Optional: marks this channel as a roughness/smoothness map so it can be converted later")
-            form.addRow("", check)
-            roughness_boxes.append(check)
+            #Combo box for Tags
+            tag = QComboBox()
+            tag.addItems(tags)
+            tag.setCurrentText("None")   
+            form.addRow("   Channel tag:", tag)
+            form.setRowVisible(tag, False)     
+            tag_combo.append(tag)
+        
+        #should the tag dropdown be visable 
+        def toggle_tags(checked):
+            for t in tag_combo:
+                form.setRowVisible(t, checked)
+        use_tags.toggled.connect(toggle_tags)
 
-        entry = (box, name, combos, roughness_boxes)
+        entry = (box, name, combos, tag_combo, use_tags)
         remove = QPushButton("Remove this output")
         remove.clicked.connect(lambda _checked=False: self.remove_output(entry))
         form.addRow(remove)
@@ -317,7 +332,7 @@ class CustomMode(Mode):
 
     # Keep dropdowns in step with the inputs
     def update_choices(self, renamed=None):
-        for _, _, combos, _ in self.outputs:
+        for _, _, combos, _, _ in self.outputs:
             for combo in combos:
                 current = combo.currentText()
                 if renamed and current[: -2] == renamed[0]:
@@ -329,16 +344,23 @@ class CustomMode(Mode):
 
     # --- Preset ---
     def get_preset(self):
-        names = [name.text().strip() for _, name, _, _ in self.outputs]
+        names = [entry[1].text().strip() for entry in self.outputs]
         if not names or "" in names or len({n.lower() for n in names}) != len(names):
             raise ValueError("Add at least one output and give each a unique suffix.")
-        return {
-            "inputs": dict(self.inputs),
-            "outputs": [{"name": n,
-                         "channels": [c.currentText() for c in combos],
-                         "roughness": [b.isChecked() for b in checks]}
-                        for n, (_, _, combos, checks) in zip(names, self.outputs)],
-        }
+
+        outputs = []
+        for n, (_, _, combos, tag_combos, use_tags) in zip(names, self.outputs):
+            tags = [
+                t.currentText() if use_tags.isChecked() and t.currentText() != "None" else None
+                for t in tag_combos
+            ]
+            outputs.append({
+                "name": n,
+                "channels": [c.currentText() for c in combos],
+                "tags": tags,
+            })
+
+        return {"inputs": dict(self.inputs), "outputs": outputs}
 
     def save(self):
         try:
@@ -380,7 +402,7 @@ class MainWindow(QMainWindow):
 
         # Mode tabs (scrollable)
         self.tabs = QTabWidget()
-        self.modes = [StandardMode(), CustomMode(), HelpMode()]
+        self.modes = [StandardMode(), CustomMode(), BulkMode(), HelpMode()]
         for mode in self.modes:
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -404,19 +426,25 @@ class MainWindow(QMainWindow):
         form.addRow("File name", self.base_name)
         layout.addLayout(form)
 
-        # Advanced options
+#---Advanced options---
+        
         self.advanced = QGroupBox("Advanced")
         adv_features = QHBoxLayout(self.advanced)
+
         #16 bit option
         self.sixteen_bit = QCheckBox("Save 16-bit PNG")
         self.sixteen_bit.setToolTip("Saves the exported textures as 16-bit")
         adv_features.addWidget(self.sixteen_bit)
 
-        #Use smoothness insted of roughness
-        self.smoothness = QCheckBox("Invert roughness ↔ smoothness")
-        self.smoothness.setToolTip("Flips the channel marked as roughness. Use it to turn roughness into smoothness, or smoothness into roughness.")
+        #Convert between Roughness and smoothness
+        self.smoothness = QCheckBox("Convert roughness ↔ smoothness")
+        self.smoothness.setToolTip("Converts the channel marked as roughness/smoothness. Use it to turn roughness into smoothness, or smoothness into roughness.")
         adv_features.addWidget(self.smoothness)
-        
+
+        #convert between Normals
+        self.normal = QCheckBox("Convert OpenGl ↔ DirectX")
+        self.normal.setToolTip("Converts the channel marked as normal G. Use it to convert between OpenGL and DiretX.")
+        adv_features.addWidget(self.normal)
 
         layout.addWidget(self.advanced)
 
